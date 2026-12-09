@@ -12,6 +12,16 @@ use std::thread;
 use eframe::egui;
 
 fn main() -> ExitCode {
+    let handler = ctrlc::set_handler(|| {
+        eprintln!("Stopping tunnels and steps");
+        process::stop_all();
+        std::process::exit(1);
+    });
+    if let Err(e) = handler {
+        eprintln!("could not install the signal handler: {e}");
+        return ExitCode::FAILURE;
+    }
+
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
 
@@ -107,7 +117,7 @@ fn open(rds_id: &str) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    println!("Opening {} on 127.0.0.1:{} (pid {}). Press Enter to close it.", target.rds_id, target.port, child.id());
+    println!("Opening {} on 127.0.0.1:{} (pid {}). Press Enter or Ctrl-C to close it.", target.rds_id, target.port, child.id());
 
     let stdout = child.stdout.take().expect("stdout is piped");
     let printer = thread::spawn(move || process::for_each_line(stdout, |line| println!("    {line}")));

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+ctrlc = { version = "3.5.4", features = ["termination"] }
 eframe = "0.38.0"
 nix = { version = "0.32.0", features = ["signal"] }
 

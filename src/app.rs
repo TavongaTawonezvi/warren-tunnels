@@ -144,7 +144,7 @@ impl App {
             let _ = process::for_each_line(stdout, |line| {
                 send(Event::Log(format!("[{name}] {line}")));
             });
-            let status = match child.wait() {
+            let status = match process::wait(&mut child) {
                 Ok(status) => status.to_string(),
                 Err(e) => e.to_string(),
             };
@@ -316,10 +316,6 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
-        for slot in &self.tunnels {
-            if let Some(pid) = slot.pid {
-                let _ = process::stop_group(pid);
-            }
-        }
+        process::stop_all();
     }
 }
