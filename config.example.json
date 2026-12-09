@@ -1,0 +1,9 @@
+{
+  "aws_profile": "my-sso-profile",
+  "region": "eu-west-1",
+  "nat_name": "my-nat-instance",
+  "tunnels": [
+    { "rds_id": "main-db", "port": 3307, "env": "prod" },
+    { "rds_id": "main-db-test", "port": 3308, "env": "test" }
+  ]
+}
