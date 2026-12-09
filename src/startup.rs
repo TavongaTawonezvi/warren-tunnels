@@ -1,22 +1,20 @@
-use std::io;
-use std::process::{Command, ExitStatus};
+use std::io::{self, BufRead, BufReader};
+use std::process::{Command, ExitStatus, Stdio};
 
 use crate::config::{self, Step};
 
-pub struct Outcome {
-    pub status: ExitStatus,
-    pub output: String,
-}
-
-pub fn run(step: &Step) -> io::Result<Outcome> {
-    let result = Command::new("bash")
+pub fn run(step: &Step, mut on_line: impl FnMut(String)) -> io::Result<ExitStatus> {
+    let mut child = Command::new("bash")
         .arg("-c")
         .arg(format!("exec 2>&1\n{}", step.command))
         .envs(config::SCRIPT_ENV)
-        .output()?;
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()?;
 
-    Ok(Outcome {
-        status: result.status,
-        output: String::from_utf8_lossy(&result.stdout).into_owned(),
-    })
+    let stdout = child.stdout.take().expect("stdout is piped");
+    for line in BufReader::new(stdout).split(b'\n') {
+        on_line(String::from_utf8_lossy(&line?).into_owned());
+    }
+    child.wait()
 }

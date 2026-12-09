@@ -1,3 +1,4 @@
+mod app;
 mod config;
 mod startup;
 mod tunnel;
@@ -6,19 +7,43 @@ use std::env;
 use std::io;
 use std::process::ExitCode;
 
+use eframe::egui;
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
 
     match args.as_slice() {
-        [] => {
+        [] => gui(),
+        ["list"] => {
             list();
             ExitCode::SUCCESS
         }
         ["start"] => start(),
         ["open", rds_id] => open(rds_id),
         _ => {
-            eprintln!("usage: warren-tunnels [start | open <rds-id>]");
+            eprintln!("usage: warren-tunnels [list | start | open <rds-id>]");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn gui() -> ExitCode {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([520.0, 480.0])
+            .with_app_id("warren-tunnels"),
+        ..Default::default()
+    };
+    let result = eframe::run_native(
+        "Warren Tunnels",
+        options,
+        Box::new(|cc| Ok(Box::new(app::App::new(&cc.egui_ctx)))),
+    );
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("could not open the window: {e}");
             ExitCode::FAILURE
         }
     }
@@ -42,21 +67,18 @@ fn start() -> ExitCode {
     for (i, step) in config::STARTUP.iter().enumerate() {
         println!("… {}", step.name);
 
-        let outcome = match startup::run(step) {
-            Ok(outcome) => outcome,
+        let status = match startup::run(step, |line| println!("    {line}")) {
+            Ok(status) => status,
             Err(e) => {
                 println!("✗ {}: could not run: {e}", step.name);
                 return ExitCode::FAILURE;
             }
         };
-        for line in outcome.output.lines() {
-            println!("    {line}");
-        }
 
-        if outcome.status.success() {
+        if status.success() {
             println!("✓ {}", step.name);
         } else {
-            println!("✗ {} ({})", step.name, outcome.status);
+            println!("✗ {} ({status})", step.name);
             for skipped in &config::STARTUP[i + 1..] {
                 println!("- {} (skipped)", skipped.name);
             }
