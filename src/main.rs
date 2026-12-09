@@ -1,11 +1,13 @@
 mod app;
 mod config;
+mod process;
 mod startup;
 mod tunnel;
 
 use std::env;
 use std::io;
 use std::process::ExitCode;
+use std::thread;
 
 use eframe::egui;
 
@@ -89,31 +91,39 @@ fn start() -> ExitCode {
 }
 
 fn open(rds_id: &str) -> ExitCode {
-    let Some(tunnel) = config::TUNNELS.iter().find(|t| t.rds_id == rds_id) else {
+    let Some(target) = config::TUNNELS.iter().find(|t| t.rds_id == rds_id) else {
         eprintln!("no tunnel called {rds_id}");
         return ExitCode::FAILURE;
     };
+    if tunnel::port_in_use(target.port) {
+        eprintln!("port {} is already in use", target.port);
+        return ExitCode::FAILURE;
+    }
 
-    let mut child = match tunnel::open(tunnel) {
+    let mut child = match tunnel::open(target) {
         Ok(child) => child,
         Err(e) => {
             eprintln!("could not start the tunnel: {e}");
             return ExitCode::FAILURE;
         }
     };
-    println!("Opening {} on 127.0.0.1:{} (pid {}). Press Enter to close it.", tunnel.rds_id, tunnel.port, child.id());
+    println!("Opening {} on 127.0.0.1:{} (pid {}). Press Enter to close it.", target.rds_id, target.port, child.id());
+
+    let stdout = child.stdout.take().expect("stdout is piped");
+    let printer = thread::spawn(move || process::for_each_line(stdout, |line| println!("    {line}")));
 
     let mut line = String::new();
     let _ = io::stdin().read_line(&mut line);
 
     if let Ok(Some(status)) = child.try_wait() {
-        eprintln!("{} had already stopped: {status}", tunnel.rds_id);
+        eprintln!("{} had already stopped: {status}", target.rds_id);
         return ExitCode::FAILURE;
     }
     if let Err(e) = tunnel::close(&mut child) {
         eprintln!("could not close the tunnel: {e}");
         return ExitCode::FAILURE;
     }
-    println!("Closed {}", tunnel.rds_id);
+    let _ = printer.join();
+    println!("Closed {}", target.rds_id);
     ExitCode::SUCCESS
 }
