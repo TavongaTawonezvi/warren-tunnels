@@ -1,4 +1,5 @@
 mod config;
+mod startup;
 mod tunnel;
 
 use std::env;
@@ -14,9 +15,10 @@ fn main() -> ExitCode {
             list();
             ExitCode::SUCCESS
         }
+        ["start"] => start(),
         ["open", rds_id] => open(rds_id),
         _ => {
-            eprintln!("usage: warren-tunnels [open <rds-id>]");
+            eprintln!("usage: warren-tunnels [start | open <rds-id>]");
             ExitCode::FAILURE
         }
     }
@@ -34,6 +36,34 @@ fn list() {
     for tunnel in config::TUNNELS {
         println!("  {:<15} {:<5} {:?}", tunnel.rds_id, tunnel.port, tunnel.env);
     }
+}
+
+fn start() -> ExitCode {
+    for (i, step) in config::STARTUP.iter().enumerate() {
+        println!("… {}", step.name);
+
+        let outcome = match startup::run(step) {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                println!("✗ {}: could not run: {e}", step.name);
+                return ExitCode::FAILURE;
+            }
+        };
+        for line in outcome.output.lines() {
+            println!("    {line}");
+        }
+
+        if outcome.status.success() {
+            println!("✓ {}", step.name);
+        } else {
+            println!("✗ {} ({})", step.name, outcome.status);
+            for skipped in &config::STARTUP[i + 1..] {
+                println!("- {} (skipped)", skipped.name);
+            }
+            return ExitCode::FAILURE;
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn open(rds_id: &str) -> ExitCode {

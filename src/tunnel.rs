@@ -16,9 +16,7 @@ pub fn open(tunnel: &Tunnel) -> io::Result<Child> {
         .arg("db-tunnel")
         .arg(tunnel.rds_id)
         .arg(tunnel.port.to_string())
-        .env("AWS_PROFILE", config::AWS_PROFILE)
-        .env("AWS_REGION", config::REGION)
-        .env("NAT_NAME", config::NAT_NAME)
+        .envs(config::SCRIPT_ENV)
         .process_group(0)
         .spawn()
 }
