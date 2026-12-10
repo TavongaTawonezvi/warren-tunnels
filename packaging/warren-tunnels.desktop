@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Warren Tunnels
+Comment=Open and close database tunnels
+Exec=warren-tunnels
+Icon=warren-tunnels
+Terminal=false
+Categories=Development;Database;
+StartupWMClass=warren-tunnels
